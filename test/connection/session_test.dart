@@ -769,6 +769,10 @@ void main() {
       await server.kill();
       await conn.closed;
       expect(isClosed, isTrue);
+      await expectLater(
+        conn.execute('SELECT 1'),
+        throwsA(isA<ConnectionLostException>()),
+      );
     });
   });
 

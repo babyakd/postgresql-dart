@@ -85,6 +85,49 @@ void main() {
     },
   );
 
+  for (final (name, error) in [
+    ('EOF', null),
+    ('a socket error', const SocketException('connection reset')),
+    ('a TLS error', const TlsException('connection lost')),
+  ]) {
+    test('a query after $name reports the lost connection', () async {
+      final socket = _StartupSocket();
+      final connection = await socket.open();
+      addTearDown(connection.close);
+
+      if (error == null) {
+        await socket._incoming.close();
+      } else {
+        socket._incoming.addError(error);
+      }
+      await connection.closed;
+
+      await expectLater(
+        connection.execute('SELECT 1'),
+        throwsA(
+          isA<ConnectionLostException>().having(
+            (e) => e.severity,
+            'severity',
+            Severity.fatal,
+          ),
+        ),
+      );
+    });
+  }
+
+  for (final force in [false, true]) {
+    test('a client close (force: $force) is not a lost connection', () async {
+      final connection = await _StartupSocket().open();
+      await connection.close(force: force);
+      await expectLater(
+        connection.execute('SELECT 1'),
+        throwsA(
+          allOf(isA<PgException>(), isNot(isA<ConnectionLostException>())),
+        ),
+      );
+    });
+  }
+
   test('Given a Unix socket connection, '
       'when opening it, '
       'then startup succeeds without setting a TCP option.', () async {

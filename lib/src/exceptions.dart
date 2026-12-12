@@ -80,6 +80,14 @@ class PgException implements Exception {
   String toString() => '$severity $message';
 }
 
+/// The transport closed unexpectedly without a PostgreSQL error response.
+///
+/// The connection cannot be reused. If a statement was in flight, it may
+/// already have taken effect on the server.
+class ConnectionLostException extends PgException {
+  ConnectionLostException(super.message) : super(severity: Severity.fatal);
+}
+
 /// Exception thrown when server certificate validate failed.
 class BadCertificateException extends PgException {
   final X509Certificate certificate;

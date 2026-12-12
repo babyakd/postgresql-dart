@@ -580,10 +580,9 @@ class PgConnectionImplementation extends _PgSessionBase implements Connection {
   bool _isClosing = false;
   bool _socketIsBroken = false;
 
-  /// The server error that closed the connection, e.g. the FATAL error sent
-  /// for `pg_terminate_backend` or `idle_in_transaction_session_timeout`.
-  /// Calls made after it throw this error instead of a generic one.
-  ServerException? _closeError;
+  /// The server or transport error that closed the connection. Calls made
+  /// after it throw this error instead of a generic one.
+  PgException? _closeError;
 
   _PendingOperation? _pending;
   // Errors happening while a transaction is active will roll back the
@@ -659,7 +658,11 @@ class PgConnectionImplementation extends _PgSessionBase implements Connection {
       _handleMessage,
       onDone: _socketClosed,
       onError: (e, s) {
-        _close(true, PgException('Socket error: $e'), socketIsBroken: true);
+        final message = 'Socket error: $e';
+        final cause = e is SocketException || e is TlsException
+            ? ConnectionLostException(message)
+            : PgException(message);
+        _close(true, cause, socketIsBroken: true);
       },
     );
   }
@@ -715,7 +718,7 @@ class PgConnectionImplementation extends _PgSessionBase implements Connection {
   Future<void> _socketClosed() async {
     await _close(
       true,
-      PgException(
+      ConnectionLostException(
         'The underlying socket to Postgres has been closed unexpectedly.',
       ),
       socketIsBroken: true,
@@ -1005,7 +1008,7 @@ class PgConnectionImplementation extends _PgSessionBase implements Connection {
     _socketIsBroken = _socketIsBroken || socketIsBroken;
     if (!_isClosing) {
       _isClosing = true;
-      if (cause is ServerException) {
+      if (cause is ServerException || cause is ConnectionLostException) {
         _closeError = cause;
       }
       try {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Report unexpected socket closure and transport errors as `ConnectionLostException`, a subtype of `PgException`, including on subsequent calls to the connection.
+
 ## 3.7.1
 
 - Fix a leaked socket when the server accepts TLS but never completes the handshake: the TLS upgrade now runs over a `RawSocket` that the driver closes at the `connectTimeout` deadline.
