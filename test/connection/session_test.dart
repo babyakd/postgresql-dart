@@ -769,9 +769,15 @@ void main() {
       await server.kill();
       await conn.closed;
       expect(isClosed, isTrue);
+      // The backend may send a fatal error before the socket closes.
       await expectLater(
         conn.execute('SELECT 1'),
-        throwsA(isA<ConnectionLostException>()),
+        throwsA(
+          anyOf(
+            isA<ConnectionLostException>(),
+            isA<ServerException>().having((e) => e.code, 'code', '57P01'),
+          ),
+        ),
       );
     });
   });
